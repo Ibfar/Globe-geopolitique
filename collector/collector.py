@@ -7,6 +7,7 @@ Variables d'environnement (secrets GitHub) :
 """
 import json
 import os
+import re
 import sys
 
 import httpx
@@ -14,9 +15,21 @@ import httpx
 import gdelt
 
 
+def clean_key(raw: str) -> str:
+    """Enlève espaces et retours à la ligne collés par erreur, et vérifie la forme de la clé."""
+    key = re.sub(r"\s+", "", raw)
+    if not key.isascii() or not (key.startswith("sb_secret_") or key.startswith("eyJ")):
+        raise RuntimeError(
+            "La clé SUPABASE_SECRET_KEY semble mal copiée : elle doit commencer par sb_secret_ "
+            f"(ou eyJ pour une ancienne clé), fait ici {len(key)} caractères et "
+            + ("contient des caractères spéciaux (points de masquage ?)." if not key.isascii() else "ne commence pas comme prévu.")
+            + " Recopiez-la avec le bouton de copie de Supabase (Settings > API Keys).")
+    return key
+
+
 def supabase_rpc(client: httpx.Client, fn: str, payload: dict):
     url = os.environ["SUPABASE_URL"].rstrip("/") + f"/rest/v1/rpc/{fn}"
-    key = os.environ["SUPABASE_SECRET_KEY"].strip()
+    key = clean_key(os.environ["SUPABASE_SECRET_KEY"])
     headers = {"apikey": key, "Content-Type": "application/json"}
     if key.startswith("eyJ"):  # ancienne clé au format JWT
         headers["Authorization"] = f"Bearer {key}"
