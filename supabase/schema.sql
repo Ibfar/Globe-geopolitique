@@ -105,6 +105,8 @@ grant select, insert, update, delete on public.events, public.country_notes, pub
 grant select on public.polls, public.admins to authenticated;
 grant all on all tables in schema public to service_role;
 grant usage, select on all sequences in schema public to authenticated, service_role;
+-- Supabase accorde par défaut des droits techniques inutiles (vider une table, etc.) : on les retire
+revoke truncate, references, trigger on all tables in schema public from anon, authenticated;
 
 -- ---------- Calculs (mêmes règles que le collecteur) ----------
 
