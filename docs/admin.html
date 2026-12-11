@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Console de validation</title>
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#070b16;--card:#0f1a30;--line:#1e2c47;--ink:#e8eefc;--mute:#8d9bb8;--ok:#35d69a;--no:#ff5a5f;--acc:#4ea8ff}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif}
+h1,h2{font-family:Archivo,Inter,sans-serif;margin:0;line-height:1.1}
+button,input,select,textarea{font:inherit;color:inherit}
+input,select,textarea{width:100%;background:#0a1324;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:16px}
+textarea{resize:vertical;min-height:70px}
+label{display:block;font-size:13px;color:var(--mute);margin:10px 0 4px}
+.btn{height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:#16233f;cursor:pointer;font-weight:600}
+.btn.ok{background:var(--ok);border-color:var(--ok);color:#04140d}
+.btn.no{background:none;border-color:var(--no);color:var(--no)}
+.btn:disabled{opacity:.5}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.wrap{max-width:980px;margin:0 auto;padding:16px}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:8px 0 16px}
+header h1{font-size:26px}
+.stats{display:flex;gap:18px;color:var(--mute);font-size:13px;flex-wrap:wrap}
+.stats b{display:block;color:var(--ink);font:800 22px Archivo}
+.tabs{display:flex;gap:6px;border-bottom:1px solid var(--line);margin-bottom:16px;overflow-x:auto}
+.tabs button{border:0;background:none;padding:12px 14px;cursor:pointer;color:var(--mute);border-bottom:2px solid transparent;white-space:nowrap}
+.tabs button[aria-selected=true]{color:var(--ink);border-color:var(--acc);font-weight:600}
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
+.top{display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap;font-size:13px;color:var(--mute)}
+.pill{display:inline-block;padding:2px 10px;border-radius:10px;background:#1c2b4a;color:var(--ink);font-weight:600}
+.grid{display:grid;grid-template-columns:2fr 1fr 1fr;gap:0 12px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+@media(max-width:640px){.grid,.grid2{grid-template-columns:1fr}}
+.src{margin:10px 0 0;padding-left:18px;font-size:13px}
+.src a{color:var(--acc);overflow-wrap:anywhere}
+.acts{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap}
+.login{max-width:380px;margin:18vh auto;padding:16px}
+.empty{color:var(--mute);text-align:center;padding:40px 0}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
+.err{color:var(--no);font-size:13px;margin-top:8px}
+.srcf{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}
+.srcf[hidden]{display:none}
+.srcf button{height:36px;padding:0 14px;border-radius:18px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-size:14px}
+.srcf button[aria-pressed=true]{background:#1c2b4a;border-color:var(--acc);font-weight:600}
+.post{margin:10px 0 0;padding:12px 14px;border-left:3px solid var(--ink);background:#0a1324;border-radius:0 12px 12px 0;white-space:pre-line;font-size:15px;overflow-wrap:anywhere}
+.hint{font-size:13px;color:var(--mute);margin:8px 0 0}
+.hint.warn{color:#f5a54a}
+.acc{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;justify-content:space-between}
+.acc .who b{font-size:16px}.acc .who span{color:var(--mute);font-size:13px;display:block}
+.off{opacity:.55}
+code{background:#0a1324;padding:1px 6px;border-radius:6px}
+</style>
+</head>
+<body>
+<div id="login" class="login" hidden>
+  <h1 style="font-size:28px">Console de validation</h1>
+  <p style="color:var(--mute)">Connectez-vous avec le compte administrateur créé dans Supabase.</p>
+  <form id="loginForm"><label for="email">E-mail</label><input id="email" type="email" autocomplete="username" required>
+  <label for="pwd">Mot de passe</label><input id="pwd" type="password" autocomplete="current-password" required>
+  <div class="acts"><button class="btn ok">Entrer</button></div><div class="err" id="loginErr"></div></form>
+</div>
+
+<div id="main" class="wrap" hidden>
+  <header>
+    <h1>Console de validation</h1>
+    <div class="stats" id="stats"></div>
+  </header>
+  <div class="tabs" role="tablist" id="tabs">
+    <button role="tab" data-t="pending" aria-selected="true">À valider</button>
+    <button role="tab" data-t="published" aria-selected="false">Publiés</button>
+    <button role="tab" data-t="rejected" aria-selected="false">Rejetés</button>
+    <button role="tab" data-t="expired" aria-selected="false">Expirés</button>
+    <button role="tab" data-t="countries" aria-selected="false">Pays</button>
+  </div>
+  <div class="tools">
+    <a class="btn" id="pollBtn" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;text-decoration:none">Lancer une collecte (GitHub)</a>
+    <button class="btn" id="newBtn">Ajouter un événement manuellement</button>
+    <button class="btn" id="logout">Se déconnecter</button>
+  </div>
+  <div class="srcf" id="srcf" hidden data-off="1"><button data-s="all" aria-pressed="true">Toutes les sources</button><button data-s="gdelt" aria-pressed="false">GDELT</button><button data-s="x" aria-pressed="false">X</button></div>
+  <div id="list"></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="config.js"></script>
+<script src="vendor/supabase.js"></script>
+<script>
+{
+const CATS={conflit:"Conflits",diplo:"Diplomatie",elec:"Élections",eco:"Économie",cata:"Catastrophes",cyber:"Cyber",social:"Mouvements sociaux"};
+const SEV=["","1 · Faible","2 · Modérée","3 · Notable","4 · Élevée","5 · Critique"];
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const $=id=>document.getElementById(id);
+const CFG=window.GLOBE_CONFIG||{};
+const sb=supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_KEY, {auth:{persistSession:true, autoRefreshToken:true}});
+let tab="pending", items=[], src="all", PLACES={}, PLACE_OPTS="";
+const CODES=["AE", "AF", "AL", "AM", "AO", "AQ", "AR", "AT", "AU", "AZ", "BA", "BD", "BE", "BF", "BG", "BI", "BJ", "BN", "BO", "BR", "BS", "BT", "BW", "BY", "BZ", "CA", "CD", "CF", "CG", "CH", "CI", "CL", "CM", "CN", "CO", "CR", "CU", "CY", "CZ", "DE", "DJ", "DK", "DO", "DZ", "EC", "EE", "EG", "EH", "ER", "ES", "ET", "FI", "FJ", "FK", "FR", "GA", "GB", "GE", "GH", "GL", "GM", "GN", "GQ", "GR", "GT", "GW", "GY", "HN", "HR", "HT", "HU", "ID", "IE", "IL", "IN", "IQ", "IR", "IS", "IT", "JM", "JO", "JP", "KE", "KG", "KH", "KP", "KR", "KW", "KZ", "LA", "LB", "LK", "LR", "LS", "LT", "LU", "LV", "LY", "MA", "MD", "ME", "MG", "MK", "ML", "MM", "MN", "MR", "MW", "MX", "MY", "MZ", "NA", "NC", "NE", "NG", "NI", "NL", "NO", "NP", "NZ", "OM", "PA", "PE", "PG", "PH", "PK", "PL", "PR", "PS", "PT", "PY", "QA", "RO", "RS", "RU", "RW", "SA", "SB", "SD", "SE", "SI", "SK", "SL", "SN", "SO", "SR", "SS", "SV", "SY", "SZ", "TD", "TF", "TG", "TH", "TJ", "TL", "TM", "TN", "TR", "TT", "TW", "TZ", "UA", "UG", "US", "UY", "UZ", "VE", "VN", "VU", "YE", "ZA", "ZM", "ZW", "XK", "CY-N", "SO-SL"], EXTRA={"CY-N":"Chypre du Nord","SO-SL":"Somaliland"};
+let dn=null; try{dn=new Intl.DisplayNames(["fr"],{type:"region"});}catch(e){}
+const cname=c=>EXTRA[c]||(dn?(()=>{try{return dn.of(c)}catch(e){return c}})():c);
+const LEVELS=["","1 · Vigilance","2 · Tensions","3 · Crise","4 · Crise grave","5 · Critique"];
+const LCOL=["","#f2d16b","#f5a54a","#f07a3a","#e2463a","#b3122e"];
+const lvlOpts=v=>[1,2,3,4,5].map(i=>`<option value="${i}"${i==v?" selected":""}>${LEVELS[i]}</option>`).join("");
+const COUNTRY_OPTS=CODES.map(c=>[c,cname(c)]).sort((a,b)=>a[1].localeCompare(b[1],"fr"));
+
+// Traduit les erreurs de la base en messages lisibles
+function niceError(e){
+  const m=String(e&&e.message||e);
+  if(/JWT|jwt|session/i.test(m)) return "Session expirée : reconnectez-vous.";
+  if(/réservé aux administrateurs|row-level security|permission denied/i.test(m)) return "Action réservée aux administrateurs.";
+  if(/check constraint/.test(m)) return "Valeur refusée : vérifiez catégorie, gravité, coordonnées et longueur du titre (3 à 160 caractères).";
+  if(/Failed to fetch|NetworkError/i.test(m)) return "Connexion impossible : vérifiez votre réseau.";
+  return m;
+}
+async function q(p){const {data,error}=await p; if(error){ if(/JWT|jwt/.test(error.message)){showLogin("Session expirée : reconnectez-vous.");throw new Error("401");} throw new Error(niceError(error)); } return data;}
+// Même interface qu'avant (chemins /api/...), mais chaque appel va directement dans Supabase
+async function api(path,opt={}){
+  const m=(opt.method||"GET").toUpperCase(), body=opt.body?JSON.parse(opt.body):null; let r;
+  if(path==="/api/admin/stats") return q(sb.rpc("admin_stats"));
+  if((r=path.match(/^\/api\/admin\/proposals\?status=(\w+)/))){
+    const rows=await q(sb.from("proposals").select("id,status,updated_at,data").eq("status",r[1]).order("score",{ascending:false}).limit(100));
+    return rows.map(x=>({...x.data, source:x.data.source||"gdelt", id:x.id, status:x.status, updated_at:x.updated_at}));
+  }
+  if((r=path.match(/^\/api\/admin\/proposals\/(\d+)\/(approve|reject|restore)$/))){
+    const id=+r[1];
+    if(r[2]==="approve") return {event_id: await q(sb.rpc("approve_proposal",{p_id:id, ev:body}))};
+    const upd = r[2]==="reject" ? {status:"rejected", decided_at:new Date().toISOString()}
+                                : {status:"pending", decided_at:null, updated_at:new Date().toISOString()};
+    const from = r[2]==="reject" ? ["pending"] : ["rejected","expired"];
+    const rows=await q(sb.from("proposals").update(upd).eq("id",id).in("status",from).select("id"));
+    if(!rows.length) throw new Error("Proposition introuvable ou déjà traitée.");
+    return {ok:true};
+  }
+  if(path==="/api/admin/events" && m==="GET")
+    return q(sb.from("events").select("*").eq("status","published").order("published_at",{ascending:false}).limit(300));
+  if(path==="/api/admin/events" && m==="POST"){
+    const row=await q(sb.from("events").insert({...body, occurred_at:new Date().toISOString()}).select("id").single());
+    return {event_id: row.id};
+  }
+  if((r=path.match(/^\/api\/admin\/events\/(\d+)(\/unpublish)?$/))){
+    const upd = r[2] ? {status:"archived"} : body;
+    const rows=await q(sb.from("events").update(upd).eq("id",+r[1]).select("id"));
+    if(!rows.length) throw new Error("Événement introuvable.");
+    return {ok:true};
+  }
+  if((r=path.match(/^\/api\/admin\/countries\/(.+)$/)) && m==="PUT"){
+    const code=decodeURIComponent(r[1]).toUpperCase();
+    if(body.text) await q(sb.from("country_notes").upsert({code, text:body.text, level:body.level||3, updated_at:new Date().toISOString()}));
+    else await q(sb.from("country_notes").delete().eq("code",code));
+    return {ok:true};
+  }
+  throw new Error("Action inconnue : "+path);
+}
+function toast(m){const t=$("toast");t.textContent=m;t.classList.add("on");clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove("on"),2200);}
+function showLogin(msg){$("main").hidden=true;$("login").hidden=false;$("loginErr").textContent=msg||"";}
+$("loginForm").onsubmit=async ev=>{ev.preventDefault(); const b=ev.submitter||ev.target.querySelector("button"); b.disabled=true; $("loginErr").textContent="";
+  try{
+    const {error}=await sb.auth.signInWithPassword({email:$("email").value.trim(), password:$("pwd").value});
+    if(error) throw new Error(/invalid/i.test(error.message)?"E-mail ou mot de passe incorrect.":error.message);
+    const {data:ok}=await sb.rpc("is_admin");
+    if(!ok){ await sb.auth.signOut(); throw new Error("Ce compte n'est pas administrateur (voir la table admins dans Supabase)."); }
+    $("pwd").value=""; start();
+  }catch(e){ $("loginErr").textContent=niceError(e); }
+  b.disabled=false;};
+$("logout").onclick=async()=>{ await sb.auth.signOut(); showLogin(); };
+
+async function stats(){const s=await api("/api/admin/stats"),p=s.proposals||{},ps=s.pending_by_source||{};
+  const lp=s.last_poll?new Date(s.last_poll.at).toLocaleString("fr-FR",{hour:"2-digit",minute:"2-digit",day:"numeric",month:"short"}):"jamais";
+  $("stats").innerHTML=`<span><b>${p.pending||0}</b>à valider${ps.x?` (dont ${ps.x} X)`:""}</span><span><b>${s.published}</b>publiés</span><span><b>${p.rejected||0}</b>rejetés</span><span><b style="font-size:15px;padding-top:6px">${esc(lp)}</b>dernière collecte${s.last_poll&&s.last_poll.error?" (erreur)":""}</span>`;}
+
+const opts=(o,v)=>Object.entries(o).map(([k,l])=>`<option value="${k}"${k==v?" selected":""}>${esc(l)}</option>`).join("");
+const sevOpts=v=>[1,2,3,4,5].map(i=>`<option value="${i}"${i==v?" selected":""}>${SEV[i]}</option>`).join("");
+
+function form(x,kind){
+  // kind : proposal | event | new
+  const urls=(x.urls||[]);
+  return `<div class="grid"><div><label>Titre affiché</label><input name="title" value="${esc(x.title)}" maxlength="160"></div>
+    <div><label>Catégorie</label><select name="category">${opts(CATS,x.category)}</select></div>
+    <div><label>Gravité</label><select name="severity">${sevOpts(x.severity||3)}</select></div></div>
+    <label>Placer sur un pays (remplit lieu et coordonnées)</label><select name="pickc"><option value="">Choisir un pays…</option>${PLACE_OPTS}</select>
+    <div class="grid"><div><label>Lieu</label><input name="place" value="${esc(x.place)}"></div>
+    <div><label>Latitude</label><input name="lat" inputmode="decimal" value="${esc(x.lat)}"></div>
+    <div><label>Longitude</label><input name="lon" inputmode="decimal" value="${esc(x.lon)}"></div></div>
+    <label>Résumé pour les utilisateurs</label><textarea name="summary" placeholder="Deux ou trois phrases factuelles, après lecture des sources.">${esc(x.summary||"")}</textarea>
+    <div class="grid2"><div><label>Points d'attention (un par ligne)</label><textarea name="points">${esc((x.points||[]).join("\n"))}</textarea></div>
+    <div><label>Sources publiées (une URL par ligne)</label><textarea name="urls">${esc(urls.slice(0,5).join("\n"))}</textarea></div></div>`;
+}
+function read(card){const f=n=>card.querySelector(`[name=${n}]`).value;
+  return {title:f("title").trim(),category:f("category"),severity:+f("severity"),place:f("place").trim(),
+    lat:parseFloat(f("lat").replace(",",".")),lon:parseFloat(f("lon").replace(",",".")),summary:f("summary").trim(),
+    points:f("points").split("\n").map(s=>s.trim()).filter(Boolean),urls:f("urls").split("\n").map(s=>s.trim()).filter(Boolean)};}
+
+function xCard(p,actions){
+  const m=p.metrics||{}, c=p.country&&PLACES[p.country];
+  return `<article class="card" data-id="${p.id}">
+    <div class="top"><span><span class="pill">X · @${esc(p.username)}</span> ${esc(p.author)} · ${new Date(p.first_seen).toLocaleString("fr-FR")}</span>
+    <span>${m.like_count||0} j'aime · ${(m.retweet_count||0)+(m.quote_count||0)} partages · ${m.reply_count||0} réponses</span></div>
+    <div class="post">${esc(p.text)}</div>
+    <p class="hint"><a href="${esc(p.urls[0])}" target="_blank" rel="noopener" style="color:var(--acc)">Ouvrir le post sur X</a>${p.urls.length>1?` · ${p.urls.slice(1).map(u=>`<a href="${esc(u)}" target="_blank" rel="noopener" style="color:var(--acc)">lien cité</a>`).join(" · ")}`:""}</p>
+    <p class="hint${c?"":" warn"}">${c?`Pays détecté dans le texte : <b>${esc(c.fr)}</b>. Vérifiez avant de publier.`:"Aucun pays détecté : choisissez-en un ci-dessous ou saisissez des coordonnées."}</p>
+    ${p.status==="pending"?form(p,"proposal"):""}
+    <div class="err"></div><div class="acts">${actions}</div></article>`;}
+function propCard(p){
+  const osm=`https://www.openstreetmap.org/?mlat=${p.lat}&mlon=${p.lon}#map=6/${p.lat}/${p.lon}`;
+  const actions=p.status==="pending"
+    ?`<button class="btn no" data-a="reject">Rejeter</button><button class="btn ok" data-a="approve">Valider et publier</button>`
+    :`<button class="btn" data-a="restore">Remettre à valider</button>`;
+  if(p.source==="x") return xCard(p,actions);
+  return `<article class="card" data-id="${p.id}">
+    <div class="top"><span><span class="pill">${esc(p.cameo_label)}</span> · ${esc(p.place)} · <a href="${esc(osm)}" target="_blank" rel="noopener" style="color:var(--acc)">voir sur la carte</a></span>
+    <span>${p.sources} sources · ${p.articles} articles · Goldstein ${p.goldstein} · ton ${p.tone}</span></div>
+    ${p.actors&&p.actors.length?`<div class="top" style="margin-top:4px"><span>Acteurs : ${esc(p.actors.join(", "))}</span><span>Vu le ${new Date(p.first_seen).toLocaleString("fr-FR")}</span></div>`:""}
+    <details style="margin-top:8px"><summary style="cursor:pointer;color:var(--mute);font-size:13px">Lire les articles sources (${p.urls.length})</summary>
+    <ol class="src">${p.urls.map(u=>`<li><a href="${esc(u)}" target="_blank" rel="noopener">${esc(u)}</a></li>`).join("")}</ol></details>
+    ${p.status==="pending"?form(p,"proposal"):""}
+    <div class="err"></div><div class="acts">${actions}</div></article>`;}
+
+function evCard(e){return `<article class="card" data-id="${e.id}"><div class="top"><span><span class="pill">${esc(CATS[e.category]||e.category)}</span> · publié le ${new Date(e.published_at).toLocaleString("fr-FR")}</span></div>
+  ${form(e,"event")}<div class="err"></div><div class="acts"><button class="btn no" data-a="unpublish">Retirer de l'application</button><button class="btn ok" data-a="save">Enregistrer</button></div></article>`;}
+
+function noteCard(code,n){return `<article class="card" data-id="${esc(code)}"><div class="top"><span><span class="pill" style="box-shadow:inset 4px 0 0 ${LCOL[n.level||3]}">${esc(cname(code))}</span> · ${LEVELS[n.level||3]}</span><span>mise à jour le ${new Date(n.updated_at).toLocaleString("fr-FR")}</span></div>
+  <label>Niveau de gravité (couleur du pays sur le globe)</label><select name="level">${lvlOpts(n.level||3)}</select>
+  <label>Note de situation affichée sur la fiche pays</label><textarea name="note" rows="4">${esc(n.text)}</textarea>
+  <div class="err"></div><div class="acts"><button class="btn no" data-a="delnote">Supprimer</button><button class="btn ok" data-a="savenote">Enregistrer</button></div></article>`;}
+async function loadCountries(){
+  const rows=await q(sb.from("country_notes").select("code,text,level,updated_at"));
+  const notes=Object.fromEntries(rows.map(n=>[n.code,n]));
+  const used=new Set(Object.keys(notes));
+  $("list").innerHTML=`<article class="card" data-id="new"><h2 style="font-size:18px">Nouvelle note de situation</h2>
+    <p style="color:var(--mute);font-size:13px;margin:6px 0 0">Quelques lignes de contexte : nature de la crise, acteurs, enjeux. Elle s'affiche en tête de la fiche quand un utilisateur touche le pays.</p>
+    <label>Pays</label><select name="code">${COUNTRY_OPTS.filter(([c])=>!used.has(c)).map(([c,n])=>`<option value="${esc(c)}">${esc(n)}</option>`).join("")}</select>
+    <label>Niveau de gravité (couleur du pays sur le globe)</label><select name="level">${lvlOpts(3)}</select>
+    <label>Note</label><textarea name="note" rows="4"></textarea>
+    <div class="err"></div><div class="acts"><button class="btn ok" data-a="savenote">Publier la note</button></div></article>`
+    + Object.entries(notes).sort((a,b)=>b[1].updated_at.localeCompare(a[1].updated_at)).map(([c,n])=>noteCard(c,n)).join("");
+  stats();
+}
+async function loadX(){
+  const x=await api("/api/admin/x/accounts");
+  const head=x.configured
+    ?`<p class="hint">Aujourd'hui : <b>${x.today_posts}</b> posts lus sur un plafond de ${x.daily_max} (≈ ${(x.today_posts*0.005).toFixed(2)} $ ; X facture 0,005 $ par post lu et 0,01 $ par compte ajouté). Au plus ${x.per_account} posts par compte et par passage, toutes les 15 minutes. Reposts et réponses ignorés.</p>`
+    :`<p class="hint warn">La source X n'est pas activée : le serveur n'a pas de jeton X. Créez une application sur console.x.com, achetez quelques crédits, copiez le « Bearer Token », puis relancez le serveur après avoir tapé dans PowerShell : <code>$env:X_BEARER_TOKEN="votre_jeton"</code></p>`;
+  $("list").innerHTML=`<article class="card" data-id="xnew"><h2 style="font-size:18px">Suivre un compte X</h2>${head}
+    <label>Nom du compte (avec ou sans @, ou lien du profil)</label><input name="xuser" placeholder="@exemple" autocomplete="off" ${x.configured?"":"disabled"}>
+    <div class="err"></div><div class="acts"><button class="btn" data-a="xpoll" ${x.configured?"":"disabled"}>Collecter X maintenant</button><button class="btn ok" data-a="xadd" ${x.configured?"":"disabled"}>Ajouter</button></div></article>`
+    + (x.accounts.length?x.accounts.map(a=>`<article class="card${a.active?"":" off"}" data-id="${esc(a.username)}"><div class="acc">
+      <div class="who"><b>@${esc(a.username)}</b> ${esc(a.name||"")}<span>${a.active?"Suivi":"En pause"} · dernière lecture ${a.last_poll?new Date(a.last_poll).toLocaleString("fr-FR"):"jamais"}</span>
+      ${a.last_error?`<span style="color:var(--no)">${esc(a.last_error)}</span>`:""}</div>
+      <div style="display:flex;gap:8px"><button class="btn" data-a="xtoggle">${a.active?"Mettre en pause":"Reprendre"}</button><button class="btn no" data-a="xdel">Retirer</button></div></div><div class="err"></div></article>`).join("")
+      :`<p class="empty">Aucun compte suivi pour l'instant.</p>`);
+  stats();
+}
+async function load(){
+  $("list").innerHTML=`<p class="empty">Chargement…</p>`;
+  $("srcf").hidden=true;
+  if(tab==="xaccounts"){ try{await loadX();}catch(e){if(e.message!=="401")$("list").innerHTML=`<p class="empty">${esc(e.message)}</p>`;} return; }
+  if(tab==="countries"){ try{await loadCountries();}catch(e){$("list").innerHTML=`<p class="empty">${esc(e.message)}</p>`;} return; }
+  try{
+    items=tab==="published"?await api("/api/admin/events"):await api(`/api/admin/proposals?status=${tab}&source=${src}`);
+    $("list").innerHTML=items.length?items.map(tab==="published"?evCard:propCard).join("")
+      :`<p class="empty">${tab==="pending"?"Rien à valider pour l'instant. Les prochaines collectes arrivent dans moins de 15 minutes.":"Aucun élément."}</p>`;
+    stats();
+  }catch(e){if(e.message!=="401")$("list").innerHTML=`<p class="empty">${esc(e.message)}</p>`;}
+}
+
+$("list").addEventListener("click",async ev=>{
+  const b=ev.target.closest("[data-a]"); if(!b) return;
+  const card=b.closest(".card"), id=card.dataset.id, a=b.dataset.a, err=card.querySelector(".err"); err.textContent="";
+  b.disabled=true;
+  try{
+    if(a==="approve"||a==="save"||a==="create"){
+      const d=read(card);
+      if(!d.title||d.title.length<3) throw new Error("Le titre est trop court.");
+      if(!d.summary) throw new Error("Ajoutez un résumé avant de publier.");
+      if(isNaN(d.lat)||isNaN(d.lon)) throw new Error("Coordonnées invalides.");
+      if(a==="approve") await api(`/api/admin/proposals/${id}/approve`,{method:"POST",body:JSON.stringify(d)});
+      if(a==="save") await api(`/api/admin/events/${id}`,{method:"PUT",body:JSON.stringify(d)});
+      if(a==="create") await api(`/api/admin/events`,{method:"POST",body:JSON.stringify(d)});
+      toast(a==="save"?"Modifications enregistrées":"Publié sur l'application");
+      if(a!=="save") card.remove();
+    } else if(a==="reject"){await api(`/api/admin/proposals/${id}/reject`,{method:"POST"});card.remove();toast("Proposition rejetée");}
+    else if(a==="restore"){await api(`/api/admin/proposals/${id}/restore`,{method:"POST"});card.remove();toast("Remise dans la file");}
+    else if(a==="unpublish"){await api(`/api/admin/events/${id}/unpublish`,{method:"POST"});card.remove();toast("Retiré de l'application");}
+    else if(a==="cancel"){card.remove();}
+    else if(a==="xadd"){const u=card.querySelector("[name=xuser]").value.trim(); if(!u) throw new Error("Indiquez un compte.");
+      const r=await api("/api/admin/x/accounts",{method:"POST",body:JSON.stringify({username:u})}); toast(`@${r.username} ajouté`); await loadX(); return;}
+    else if(a==="xpoll"){const r=await api("/api/admin/x/poll",{method:"POST"});
+      toast(r.error?"Échec : "+r.error:`${r.posts} post(s) lu(s), ${r.new} nouvelle(s) proposition(s)`);
+      await loadX(); if(r.errors&&r.errors.length) $("list").querySelector(".card .err").textContent=r.errors.join(" · "); return;}
+    else if(a==="xtoggle"){await api(`/api/admin/x/accounts/${encodeURIComponent(id)}/toggle`,{method:"POST"}); await loadX(); return;}
+    else if(a==="xdel"){await api(`/api/admin/x/accounts/${encodeURIComponent(id)}`,{method:"DELETE"}); toast(`@${id} retiré`); await loadX(); return;}
+    else if(a==="savenote"||a==="delnote"){
+      const code=id==="new"?card.querySelector("[name=code]").value:id;
+      const text=a==="delnote"?"":card.querySelector("[name=note]").value.trim();
+      const level=+(card.querySelector("[name=level]")?.value||3);
+      if(a==="savenote"&&!text) throw new Error("La note est vide.");
+      await api(`/api/admin/countries/${encodeURIComponent(code)}`,{method:"PUT",body:JSON.stringify({text,level})});
+      toast(a==="delnote"?"Note supprimée":"Note publiée"); await loadCountries();
+    }
+    stats();
+  }catch(e){err.textContent=e.message;}
+  b.disabled=false;
+});
+
+$("srcf").onclick=ev=>{const b=ev.target.closest("[data-s]");if(!b)return;src=b.dataset.s;
+  for(const x of $("srcf").children)x.setAttribute("aria-pressed",x===b);load();};
+$("list").addEventListener("change",ev=>{const sel=ev.target.closest("[name=pickc]"); if(!sel||!sel.value) return;
+  const c=PLACES[sel.value], card=sel.closest(".card"); if(!c) return;
+  card.querySelector("[name=place]").value=c.fr; card.querySelector("[name=lat]").value=c.lat; card.querySelector("[name=lon]").value=c.lon;});
+$("tabs").onclick=ev=>{const b=ev.target.closest("[data-t]");if(!b)return;tab=b.dataset.t;
+  for(const x of $("tabs").children)x.setAttribute("aria-selected",x===b);load();};
+$("pollBtn").href=CFG.GITHUB_ACTIONS_URL||"#";
+$("pollBtn").title="Ouvre GitHub : bouton « Run workflow » pour collecter tout de suite. Sinon, la collecte tourne seule toutes les 15 minutes.";
+$("newBtn").onclick=()=>{const blank={title:"",category:"elec",severity:3,place:"",lat:"",lon:"",summary:"",points:[],urls:[]};
+  $("list").insertAdjacentHTML("afterbegin",`<article class="card" data-id="new"><h2 style="font-size:18px">Nouvel événement</h2>${form(blank,"new")}<div class="err"></div><div class="acts"><button class="btn" data-a="cancel">Annuler</button><button class="btn ok" data-a="create">Publier</button></div></article>`);};
+
+async function start(){$("login").hidden=true;$("main").hidden=false;
+  try{const l=Object.values(await fetch("countries.json").then(r=>r.json())).sort((a,b)=>a.fr.localeCompare(b.fr,"fr")); PLACES=Object.fromEntries(l.map(c=>[c.code,c]));
+    PLACE_OPTS=l.map(c=>`<option value="${esc(c.code)}">${esc(c.fr)}</option>`).join("");}catch(e){}
+  load();setInterval(stats,60000);}
+if(!CFG.SUPABASE_URL||/XXXX/.test(CFG.SUPABASE_URL)){ showLogin("Le site n'est pas encore relié à Supabase : renseignez config.js."); }
+else sb.auth.getSession().then(async ({data})=>{
+  if(!data.session) return showLogin();
+  const {data:ok}=await sb.rpc("is_admin"); ok?start():showLogin();
+});
+}
+</script>
+</body>
+</html>
