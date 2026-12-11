@@ -75,7 +75,7 @@ Les noms des boutons peuvent varier légèrement selon les mises à jour de GitH
 1. Dans le dépôt : **Settings** → **Pages**.
 2. **Source** : *Deploy from a branch*. **Branch** : `main`, dossier **`/docs`** → **Save**.
 3. Après une à deux minutes, l'adresse s'affiche en haut de la page :
-   `https://ibfar.github.io/globe-geopolitique/`
+   `https://ibfar.github.io/Globe-geopolitique/`
    - Globe : cette adresse
    - Console : la même suivie de `admin.html`
 

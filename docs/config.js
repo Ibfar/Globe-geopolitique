@@ -5,5 +5,5 @@ window.GLOBE_CONFIG = {
   SUPABASE_URL: "https://XXXX.supabase.co",
   SUPABASE_KEY: "sb_publishable_XXXX",
   // Page GitHub du collecteur, pour le bouton « Lancer une collecte » de la console
-  GITHUB_ACTIONS_URL: "https://github.com/ibfar/globe-geopolitique/actions/workflows/collect.yml"
+  GITHUB_ACTIONS_URL: "https://github.com/Ibfar/Globe-geopolitique/actions/workflows/collect.yml"
 };
